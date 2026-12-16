@@ -36,14 +36,16 @@
     button, a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600 }
     button { padding: 0 12px; min-height: 42px; border-radius: 12px; font-size: 14px; transition: background-color .15s ease }
     button:disabled { cursor: wait; opacity: .72 }
+    #lookup:disabled { background: var(--soft); color: var(--muted); cursor: default }
     a { color: var(--accent); text-underline-offset: 4px; text-decoration: none }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
     .square { padding: 0; width: 42px; border: 1px solid var(--line); border-radius: 50%; flex: none }
     .primary { background: #007564; color: white; font-size: 16px; min-height: 52px; padding: 0 22px; gap: 12px; border-radius: 13px }
     .soft { background: var(--soft); min-height: 38px; border-radius: 10px; font-size: 14px }
-    .soft .icon, footer .icon, #example .icon { width: 16px; height: 16px }
+    .soft .icon, footer .icon { width: 16px; height: 16px }
     @media (hover: hover) and (pointer: fine) {
       button:enabled:hover { background-color: var(--soft) }
+      #entries button:hover { border-color: var(--accent) }
       .soft:enabled:hover { background-color: var(--line) }
       .primary:enabled:hover { background-color: #005d50 }
       a:hover { text-decoration: underline }
@@ -65,7 +67,16 @@
     input::placeholder { color: var(--muted); opacity: .88 }
     input:focus-visible { outline: none }
     form:has(input:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow) }
-    #example { margin-top: 14px; color: var(--accent) }
+    #recent { margin-top: 32px; text-align: left }
+    #recent h2 { font-size: 19px }
+    #clearHistory { color: var(--muted); padding: 0 8px }
+    #entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 10px; margin-top: 8px }
+    #entries button { text-align: left; padding: 10px; gap: 12px; border: 1px solid var(--line); background: var(--panel); border-radius: 16px; justify-content: start }
+    #entries button:focus-visible { border-color: var(--accent) }
+    #entries img { width: 64px; height: 52px; object-fit: cover; border-radius: 9px; background: var(--soft) }
+    #entries span { min-width: 0; overflow-wrap: anywhere }
+    #entries small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px }
+    #entries .icon { margin-left: auto; color: var(--accent); width: 17px }
     #notice:not(:empty) { margin-top: 20px; font-size: 15px }
     .error { color: var(--danger) }
     #result { display: grid; grid-template-columns: 1.2fr 1fr; text-align: left; gap: 24px; padding: 16px; margin-top: 24px }
@@ -179,10 +190,9 @@
         </button>
         <button class="square" id="clear" type="button" aria-label="Clear link" hidden><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
       </div>
-      <button class="primary" id="lookup">Get video<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <button class="primary" id="lookup" disabled>Get video<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
     </form>
     <p role="status" id="notice"></p>
-    <button id="example"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor"/></svg>Try an example</button>
     <section id="result" aria-label="Video details" hidden>
       <video id="preview" controls playsinline preload="metadata" aria-label="Video preview"></video>
       <div class="actions">
@@ -193,6 +203,17 @@
         <p id="saveStatus" role="status" hidden></p>
         <a id="direct" target="_blank" rel="noopener noreferrer">Open MP4<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
       </div>
+    </section>
+    <section id="recent" aria-labelledby="recentTitle" hidden>
+      <div class="row"><h2 id="recentTitle">Recent downloads</h2><button id="clearHistory">Clear history</button></div>
+      <div id="entries"></div>
+      <template id="entry">
+        <button>
+          <img alt="" loading="lazy" hidden>
+          <span><strong></strong><small></small></span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </template>
     </section>
     <noscript>Enable JavaScript to look up a video.</noscript>
   </main>
@@ -207,7 +228,7 @@
       <li>Preview the clip and choose a quality. The highest available MP4 is selected first.</li>
       <li>Choose Download MP4. If your browser opens the video instead, use its Save or Share menu.</li>
     </ol>
-    <p>Clipnest sends the post ID to FxTwitter and loads media directly from X. No sign-in, analytics or download history.</p>
+    <p>Clipnest sends the post ID to FxTwitter and loads media from X. This browser remembers your last 12 downloads as links, not files. Clear history removes those links, not your saved videos.</p>
   </dialog>
   <script>
     const $ = id => document.getElementById(id);
@@ -225,7 +246,66 @@
     $('close').onclick = () => document.querySelector('dialog').close();
 
     const input = $('link'), preview = $('preview'), clip = $('clip'), quality = $('quality');
-    let lookup, transfer, postId, videos = [];
+    let lookup, postId, videos = [];
+    const downloading = new Set();
+    const historyKey = 'clipnest.recent.v1';
+
+    function readHistory() {
+      try {
+        const items = JSON.parse(localStorage.getItem(historyKey) || '[]');
+        return items.filter(item => /^\d{1,20}$/.test(item?.id) && /^[1-4]$/.test(item.position) && Number.isFinite(item.time));
+      } catch {
+        return [];
+      }
+    }
+
+    function renderHistory(items) {
+      $('recent').hidden = !items.length;
+      $('entries').replaceChildren(...items.map(item => {
+        const row = $('entry').content.firstElementChild.cloneNode(true);
+        const image = row.querySelector('img');
+        if (/^https:\/\/pbs\.twimg\.com\//.test(item.thumbnail)) {
+          image.src = item.thumbnail;
+          image.hidden = false;
+          image.onerror = () => { image.hidden = true };
+        }
+        row.querySelector('strong').textContent = item.title;
+        const date = new Date(item.time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        row.querySelector('small').textContent = `${item.quality} · ${date}`;
+        row.onclick = () => {
+          input.value = `https://x.com/i/status/${item.id}/video/${item.position}`;
+          getVideo(item.quality);
+          input.form.scrollIntoView({ block: 'start' });
+        };
+        return row;
+      }));
+    }
+
+    function remember(item) {
+      const others = readHistory().filter(old => old.id !== item.id || old.position !== item.position);
+      const items = [item, ...others.slice(0, 11)];
+      try {
+        localStorage.setItem(historyKey, JSON.stringify(items));
+      } catch {
+        // Storage may be blocked or full. The MP4 was still handed to the browser.
+        return;
+      }
+      renderHistory(items);
+    }
+
+    $('clearHistory').onclick = () => {
+      try {
+        localStorage.removeItem(historyKey);
+      } catch {
+        message('Couldn’t clear history. Check your browser’s storage settings.', true);
+        return;
+      }
+      renderHistory([]);
+    };
+    window.addEventListener('storage', event => {
+      if (event.key === historyKey || event.key === null) renderHistory(readHistory());
+    });
+    renderHistory(readHistory());
 
     function parsePost(value) {
       const link = value.trim().match(/^(?:https?:\/\/)?(?:(?:mobile|www|m)\.)?(?:x|twitter)\.com\/(?:i\/web|\w{1,15})\/status(?:es)?\/(\d{1,20})(?:\/(?:video|photo)\/([1-4]))?\/?(?:[?#].*)?$/i);
@@ -252,38 +332,46 @@
       $('notice').classList.toggle('error', error);
     }
 
-    function reset() {
+    function updateField() {
+      const empty = !input.value.trim();
+      $('lookup').disabled = empty || !!lookup;
+      $('paste').hidden = !empty;
+      $('clear').hidden = empty;
+      input.placeholder = postId ? 'Paste another post link' : 'Paste post link here';
+    }
+
+    function editLink() {
       lookup?.abort();
-      transfer?.abort();
-      $('lookup').disabled = false;
-      $('paste').hidden = !!input.value;
-      $('clear').hidden = !input.value;
-      $('result').hidden = true;
-      $('example').hidden = false;
-      if (preview.hasAttribute('src')) {
-        preview.removeAttribute('src');
-        preview.removeAttribute('poster');
-        preview.load();
-      }
+      lookup = null;
+      updateField();
       message('');
+    }
+
+    function updateDownload() {
+      const busy = downloading.has(`${postId}-${clip.value}`);
+      $('download').disabled = busy;
+      $('download').querySelector('span').textContent = busy ? 'Downloading…' : 'Download MP4';
     }
 
     function selectQuality() {
       $('saveStatus').hidden = true;
       $('direct').href = preview.src = quality.value;
+      updateDownload();
     }
-    function selectClip() {
+    function selectClip(preferredQuality) {
       const { video, formats } = videos[clip.selectedIndex];
       quality.replaceChildren(...formats.map(({ url, label }, i) => new Option(label + (i ? '' : ' · Best'), url)));
+      if (preferredQuality) quality.selectedIndex = Math.max(0, formats.findIndex(item => item.label === preferredQuality));
       if (/^https:\/\/pbs\.twimg\.com\//.test(video.thumbnail_url)) preview.poster = video.thumbnail_url;
       else preview.removeAttribute('poster');
       selectQuality();
     }
-    clip.onchange = selectClip;
+    clip.onchange = () => selectClip();
     quality.onchange = selectQuality;
 
-    async function getVideo() {
-      reset();
+    async function getVideo(preferredQuality) {
+      editLink();
+      if (!input.value.trim()) return;
       const post = parsePost(input.value);
       if (!post) {
         message('Paste a post link like https://x.com/name/status/123456789.', true);
@@ -292,8 +380,7 @@
       }
       const controller = lookup = new AbortController();
       const timeout = setTimeout(() => controller.abort('timeout'), 18000);
-      $('example').hidden = true;
-      $('lookup').disabled = true;
+      updateField();
       message('Looking up the post…');
       try {
         const response = await fetch(`https://api.fxtwitter.com/2/status/${post.id}`, { signal: controller.signal, credentials: 'omit' });
@@ -304,19 +391,21 @@
         if (code === 429) return message('Too many requests. Try again in a minute.', true);
         if (code !== 200 || !data?.status) throw new Error('Lookup unavailable');
         const { media, author } = data.status;
-        videos = (media?.videos || []).map((video, i) => {
+        const available = (media?.videos || []).map((video, i) => {
           const index = media.all?.findIndex(item => item.url === video.url);
           return { video, position: index >= 0 ? index + 1 : i + 1, formats: mp4s(video) };
         }).filter(item => item.formats.length);
-        if (!videos.length) return message('No downloadable MP4 found. Try a public post with a video uploaded directly to X.', true);
+        if (!available.length) return message('No downloadable MP4 found. Try a public post with a video uploaded directly to X.', true);
+        videos = available;
         postId = post.id;
         $('source').href = `https://x.com/i/status/${post.id}`;
         $('source').querySelector('span').textContent = author?.screen_name ? `@${author.screen_name}` : 'View post';
         clip.replaceChildren(...videos.map((item, i) => new Option(`Video ${i + 1} of ${videos.length}`, item.position)));
         clip.selectedIndex = Math.max(0, videos.findIndex(item => item.position === post.position));
         clip.parentElement.hidden = videos.length === 1;
-        selectClip();
+        selectClip(preferredQuality);
         $('result').hidden = false;
+        input.value = '';
         if (matchMedia('(pointer: coarse)').matches) input.blur();
         message('');
       } catch {
@@ -324,21 +413,23 @@
         else if (!controller.signal.aborted) message('Couldn’t reach FxTwitter. Check your connection and try again.', true);
       } finally {
         clearTimeout(timeout);
-        if (lookup === controller) $('lookup').disabled = false;
+        if (lookup === controller) {
+          lookup = null;
+          updateField();
+        }
       }
     }
 
     input.form.onsubmit = event => { event.preventDefault(); getVideo() };
     input.oninput = event => {
       if (event.inputType === 'insertFromPaste' || (event.data?.length > 1 && parsePost(input.value))) getVideo();
-      else reset();
+      else editLink();
     };
-    $('clear').onclick = () => { input.value = ''; reset(); input.focus() };
-    $('example').onclick = () => { input.value = 'https://x.com/NASAEarth/status/2132937131131847072'; getVideo() };
+    $('clear').onclick = () => { input.value = ''; editLink(); input.focus() };
     $('paste').onclick = async () => {
       try {
         const value = await navigator.clipboard.readText();
-        if (input.value) return;
+        if (input.value.trim()) return;
         input.value = value.trim();
         getVideo();
       } catch {
@@ -348,36 +439,43 @@
     };
 
     $('download').onclick = async () => {
-      const controller = transfer = new AbortController();
-      const button = $('download').querySelector('span');
+      // A new lookup can replace the preview before this file finishes downloading.
+      const { video, formats, position } = videos[clip.selectedIndex];
+      const format = formats[quality.selectedIndex];
+      const key = `${postId}-${position}`;
+      const item = {
+        id: postId, position, quality: format.label, thumbnail: video.thumbnail_url,
+        title: $('source').textContent + (videos.length > 1 ? ` · Video ${clip.selectedIndex + 1}` : '')
+      };
       const status = $('saveStatus');
       status.hidden = true;
-      button.textContent = 'Downloading…';
-      $('download').disabled = clip.disabled = quality.disabled = true;
+      downloading.add(key);
+      updateDownload();
       try {
-        const response = await fetch(quality.value, { signal: controller.signal, credentials: 'omit' });
+        const response = await fetch(format.url, { credentials: 'omit' });
         if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) throw new Error('MP4 unavailable');
         const file = await response.blob();
-        if (controller.signal.aborted) return;
         if (!file.size) throw new Error('Empty MP4');
         const link = document.createElement('a');
         link.href = URL.createObjectURL(file);
-        link.download = `x-${postId}-${clip.value}.mp4`;
+        link.download = `x-${key}.mp4`;
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-        status.textContent = 'MP4 ready. Check your browser’s downloads.';
-        status.hidden = false;
+        remember({ ...item, time: Date.now() });
+        if (quality.value === format.url) {
+          status.textContent = 'MP4 ready. Check your browser’s downloads.';
+          status.hidden = false;
+        }
       } catch {
-        if (controller.signal.aborted) return;
-        status.textContent = 'Download failed. Choose Open MP4, then use your browser’s Save or Share menu.';
+        status.textContent = quality.value === format.url
+          ? 'Download failed. Choose Open MP4, then use your browser’s Save or Share menu.'
+          : `Download failed for ${item.title}. Reopen the post to try again.`;
         status.hidden = false;
       } finally {
-        if (transfer === controller) {
-          button.textContent = 'Download MP4';
-          $('download').disabled = clip.disabled = quality.disabled = false;
-        }
+        downloading.delete(key);
+        updateDownload();
       }
     };
   </script>
