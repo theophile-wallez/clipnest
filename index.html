@@ -2,120 +2,258 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#acd0e3">
+  <script>
+    // Apply the saved palette before the first paint, without a startup fade.
+    const themeKey = 'clipnest.theme';
+    function applyTheme(dark) {
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      document.querySelector('meta[name=theme-color]').content = dark ? '#1b3760' : '#acd0e3';
+    }
+    let initialDark = false;
+    try { initialDark = localStorage.getItem(themeKey) === 'dark' } catch { /* Storage may be blocked. */ }
+    applyTheme(initialDark);
+  </script>
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Preview videos from public X and Twitter posts, pick a quality and save an MP4 in your browser.">
   <title>Clipnest — X video downloader</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23007866'/%3E%3Cpath d='M6 10l10 6 10-6-10 13z' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23153d29'/%3E%3Cpath d='M20 4C14 10 14 17 20 23C26 17 26 10 20 4ZM5 16Q6 32 19 33Q17 20 5 16ZM35 16Q23 20 21 33Q34 32 35 16Z' fill='%23fff9e9'/%3E%3C/svg%3E">
+  <link rel="preload" href="assets/fonts/newsreader.woff2" as="font" type="font/woff2" crossorigin>
   <style>
+    @font-face {
+      font-family: Newsreader; font-weight: 200 800; font-display: swap;
+      src: url('assets/fonts/newsreader.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'DM Sans'; font-weight: 100 1000; font-display: swap;
+      src: url('assets/fonts/dmsans.woff2') format('woff2');
+    }
     :root {
-      color-scheme: light dark;
-      --paper: light-dark(#f7f9f6, #111917);
-      --panel: light-dark(#fff, #1c2825);
-      --ink: light-dark(#112e2a, #f0f6f3);
-      --muted: light-dark(#556863, #acc0b9);
-      --line: light-dark(#dce4df, #344741);
-      --accent: light-dark(#007564, #70e1c1);
-      --soft: light-dark(#edf3ef, #2c3e38);
-      --danger: light-dark(#a03724, #ffa393);
-      --shadow: 0 12px 32px -12px #092f2924, 0 2px 5px #092f2908;
-      font: 16px/1.5 'ALT Mistral', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      color-scheme: light;
+      --paper: light-dark(#fff9e9, #142c42);
+      --panel: light-dark(rgb(255 251 240 / .86), rgb(15 33 54 / .86));
+      --panel-solid: light-dark(#fffcf2, #17334c);
+      --well: light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .05));
+      --ink: light-dark(#112e20, #fff8e6);
+      --muted: light-dark(#46554b, #c9d8e8);
+      --line: color-mix(in oklab, var(--ink) 18%, transparent);
+      --accent: light-dark(#1c583c, #afe9c8);
+      --accent-fill: light-dark(#153d29, #286049);
+      --accent-hover: light-dark(#245639, #357058);
+      --soft: color-mix(in oklab, var(--accent) 9%, transparent);
+      --danger: light-dark(#922e20, #ffb6a8);
+      --shadow: 0 8px 24px -12px rgb(60 50 14 / .22), inset 0 1px 0 rgb(255 255 255 / .28);
+      --blur: blur(14px);
+      --serif: Newsreader, 'Iowan Old Style', Georgia, serif;
+      --ease-out: cubic-bezier(.23, 1, .32, 1);
+      --twilight: .5s ease;
+      --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+      --theme-ink: .1s var(--ease-in-out) .09s;
+      font: 16px/1.5 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--paper); color: var(--ink);
     }
+    :root[data-theme=dark] { color-scheme: dark }
     * { box-sizing: border-box }
     [hidden] { display: none !important }
-    body { min-height: 100vh; min-height: 100svh; margin: auto; width: min(1120px, 90%); display: flex; flex-direction: column }
+    body { min-height: 100vh; min-height: 100svh; margin: 0; display: flex; flex-direction: column }
     header, footer, .row { display: flex; align-items: center; gap: 12px }
-    header, footer { justify-content: space-between; padding: 26px 0 }
-    .brand { gap: 9px; font-size: 23px; font-weight: 750; letter-spacing: -.025em }
-    .mark { width: 36px; height: 36px; color: var(--accent) }
+    header {
+      justify-content: space-between; width: min(87%, 1640px); min-height: clamp(76px, 11svh, 126px);
+      margin: 0 auto; padding-top: env(safe-area-inset-top);
+    }
+    .brand { gap: 9px; font: 620 clamp(28px, 2.35vw, 40px)/1 var(--serif); letter-spacing: -.038em; padding-top: .14em }
+    .mark { width: 1.08em; height: 1.08em; margin-top: -.22em; fill: currentColor }
     .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
     button, input, select { font: inherit; border: none; color: inherit; background: transparent; min-width: 0 }
     button, a { -webkit-tap-highlight-color: transparent }
     button, select { cursor: pointer }
     button, a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600 }
-    button { padding: 0 12px; min-height: 42px; border-radius: 12px; font-size: 14px; transition: background-color .15s ease }
+    button { padding: 0 12px; min-height: 42px; border-radius: 12px; font-size: 14px; transition: background-color .15s ease, border-color .15s ease }
     button:disabled { cursor: wait; opacity: .72 }
-    #lookup:disabled { background: var(--soft); color: var(--muted); cursor: default }
     a { color: var(--accent); text-underline-offset: 4px; text-decoration: none }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
-    .square { padding: 0; width: 42px; border: 1px solid var(--line); border-radius: 50%; flex: none }
-    .primary { background: #007564; color: white; font-size: 16px; min-height: 52px; padding: 0 22px; gap: 12px; border-radius: 13px }
-    .soft { background: var(--soft); min-height: 38px; border-radius: 10px; font-size: 14px }
+    form, #result, #recent, dialog, #notice:not(:empty) {
+      background-color: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+      -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+    }
+    .square { padding: 0; width: 44px; min-height: 44px; border-radius: 50%; flex: none; border: 1px solid var(--line) }
+    #help { font-size: clamp(15px, 1.1vw, 19px); font-weight: 550; border-radius: 99px }
+    #theme { background: color-mix(in oklab, var(--panel-solid) 20%, transparent) }
+    #theme .icon { width: 21px; height: 21px }
+    #sun, [data-theme=dark] #moon { opacity: 0 }
+    [data-theme=dark] #sun { opacity: 1 }
+    .primary {
+      background: var(--accent-fill); color: #fffbee; padding: 0 23px; min-height: 52px;
+      font-size: 16px; gap: 12px; border-radius: 99px;
+    }
+    #lookup:disabled { cursor: default; opacity: .87 }
+    .soft { min-height: 42px; border-radius: 99px; gap: 7px }
     .soft .icon, footer .icon { width: 16px; height: 16px }
     @media (hover: hover) and (pointer: fine) {
-      button:enabled:hover { background-color: var(--soft) }
+      #theme:hover, #help:hover, .square:enabled:hover, .soft:enabled:hover, #clearHistory:enabled:hover { background-color: var(--soft) }
       #entries button:hover { border-color: var(--accent) }
-      .soft:enabled:hover { background-color: var(--line) }
-      .primary:enabled:hover { background-color: #005d50 }
+      .primary:enabled:hover { background-color: var(--accent-hover) }
       a:hover { text-decoration: underline }
     }
     @media (prefers-reduced-motion: no-preference) {
-      button { transition: transform .14s cubic-bezier(.23,1,.32,1), background-color .15s ease }
+      /* The sky reaches half-light around 145ms. Keep ink dark or light
+         for most of the dissolve rather than fading it into the sky. */
+      :root, p, a, .field, input, #entries small { transition: color var(--theme-ink), text-shadow var(--theme-ink) }
+      form, #result, #recent, #notice, select {
+        transition: color var(--theme-ink), background-color .28s var(--ease-in-out), border-color .28s var(--ease-in-out);
+      }
+      #moon, #sun { transition: opacity .2s ease }
+      button { transition: transform .14s var(--ease-out), background-color .15s ease, border-color .15s ease, color var(--theme-ink) }
       button:enabled:active:not(:focus-visible) { transform: scale(.97) }
     }
-    main { width: min(100%, 704px); margin: auto; padding: 44px 0 clamp(56px, 11vh, 140px); text-align: center }
-    .art { width: 232px; display: block; margin: 0 auto 26px }
-    h1 { font-size: clamp(34px, 6.6vw, 60px); letter-spacing: -.025em; line-height: 1.1; margin: 0; font-weight: 750; text-wrap: balance }
-    h1 span { color: var(--accent) }
+    main { width: min(91%, 1320px); margin: 0 auto auto; padding: 10.5svh 0 32px; text-align: center }
+    h1 {
+      font: 535 clamp(46px, min(7.34vw, 13svh), 118px)/1 var(--serif);
+      margin: 0; letter-spacing: -.037em; word-spacing: .055em; text-wrap: balance;
+    }
     p { margin: 0; color: var(--muted) }
-    .intro { font-size: clamp(16px, 2vw, 18px); margin: 16px auto 32px; text-wrap: balance }
-    form, #result, dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow) }
-    form.row { padding: 9px; gap: 16px }
-    .field { flex: 1; min-width: 0; padding-left: 12px; color: var(--muted); gap: 10px }
-    input { flex: 1; color: var(--ink); padding: 0; height: 48px; font-size: 16px }
-    input::placeholder { color: var(--muted); opacity: .88 }
+    .intro {
+      color: color-mix(in oklab, var(--ink) 91%, transparent); letter-spacing: -.025em;
+      font-size: clamp(18px, 1.46vw, 26px); margin: clamp(6px, 1svh, 14px) auto clamp(22px, 3.6svh, 44px); text-wrap: balance;
+    }
+    form, #result, #recent { width: min(100%, 704px); margin-inline: auto }
+    #result, #recent, dialog { border-radius: 24px }
+    form.row { padding: 7px; gap: 10px; border-radius: 99px; cursor: text }
+    .field { flex: 1; min-width: 0; padding-left: 16px; color: var(--muted); gap: 12px }
+    input { flex: 1; color: var(--ink); padding: 0; height: 48px; font-size: 17px }
+    input::placeholder { color: currentColor; opacity: .78 }
     input:focus-visible { outline: none }
-    form:has(input:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow) }
-    #recent { margin-top: 32px; text-align: left }
-    #recent h2 { font-size: 19px }
-    #clearHistory { color: var(--muted); padding: 0 8px }
+    #paste { color: var(--ink) }
+    form:has(input:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent), var(--shadow) }
+    #recent { margin-top: 24px; padding: 14px; text-align: left }
+    #recent > .row { padding: 0 2px 0 6px }
+    #recent h2 { font-size: 21px }
+    #clearHistory { color: var(--muted); padding: 0 10px }
     #entries { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 10px; margin-top: 8px }
-    #entries button { text-align: left; padding: 10px; gap: 12px; border: 1px solid var(--line); background: var(--panel); border-radius: 16px; justify-content: start }
+    #entries button { text-align: left; padding: 10px; gap: 12px; border: 1px solid var(--line); background: var(--well); border-radius: 16px; justify-content: start }
     #entries button:focus-visible { border-color: var(--accent) }
-    #entries img { width: 64px; height: 52px; object-fit: cover; border-radius: 9px; background: var(--soft) }
+    #entries img { width: 64px; height: 52px; object-fit: cover; border-radius: 10px; background: var(--soft) }
     #entries span { min-width: 0; overflow-wrap: anywhere }
     #entries small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px }
     #entries .icon { margin-left: auto; color: var(--accent); width: 17px }
-    #notice:not(:empty) { margin-top: 20px; font-size: 15px }
-    .error { color: var(--danger) }
+    #notice:not(:empty) { display: table; margin: 18px auto 0; padding: 8px 16px; border-radius: 14px; font-size: 15px; color: var(--ink) }
+    #notice.error { color: var(--danger) }
     #result { display: grid; grid-template-columns: 1.2fr 1fr; text-align: left; gap: 24px; padding: 16px; margin-top: 24px }
-    main:has(#result:not([hidden])) { padding: 24px 0 44px }
-    main:has(#result:not([hidden])) .art { display: none }
-    main:has(#result:not([hidden])) h1 { font-size: 36px }
-    video { background: #091311; width: 100%; height: 100%; min-height: 230px; max-height: 360px; border-radius: 13px; align-self: center }
+    main:has(#result:not([hidden])) { padding: 16px 0 44px }
+    main:has(#result:not([hidden])) h1 { font-size: 42px }
+    video { background: #091311; width: 100%; height: 100%; min-height: 230px; max-height: 360px; border-radius: 14px; align-self: center }
     .actions { padding: 8px 8px 8px 0; min-width: 0; display: grid; gap: 16px; align-content: center }
     .actions a { font-size: 14px }
     #source { justify-self: start; max-width: 100%; overflow-wrap: anywhere; font-size: 16px; color: var(--ink) }
     label { font-size: 14px; font-weight: 600 }
-    select { display: block; margin-top: 5px; width: 100%; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; font-size: 16px; font-weight: 400; padding: 0 10px }
+    select { display: block; margin-top: 5px; width: 100%; height: 44px; border: 1px solid var(--line); background: var(--well); border-radius: 11px; font-size: 16px; font-weight: 400; padding: 0 10px }
     #saveStatus { font-size: 14px }
-    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px }
-    footer a { color: inherit; gap: 4px }
+    .note {
+      margin: 12px auto 0; font-size: 13px; font-weight: 500; text-wrap: balance;
+      color: color-mix(in oklab, var(--ink) 86%, transparent);
+    }
+    [data-theme=dark] .note { color: var(--ink); text-shadow: 0 1px 4px #192745, 0 0 12px #192745 }
+    footer {
+      justify-content: flex-end; padding: 0 max(24px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)); font-size: 13px;
+    }
+    footer a {
+      gap: 4px; color: color-mix(in oklab, #fff 80%, #ffe9ae);
+      text-shadow: 0 1px 3px #132d1b, 0 0 7px #132d1b, 0 1px 12px #132d1b;
+    }
+    footer .icon { filter: drop-shadow(0 1px 2px #132d1b) }
     dialog { color: var(--ink); padding: 24px; width: min(440px, 92%) }
-    dialog::backdrop { background: #071f1c66 }
-    h2 { font-size: 22px; letter-spacing: -.035em; margin: 0 auto 0 0 }
+    dialog::backdrop { background: rgb(6 22 28 / .38); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px) }
+    h2 { font: 700 23px/1.2 var(--serif); letter-spacing: -.01em; margin: 0 auto 0 0 }
     ol { padding-left: 22px; margin: 22px 0 }
     li { margin: 10px 0; padding-left: 4px }
     li::marker { color: var(--accent); font-weight: bold }
     dialog p { font-size: 14px }
+
+    /* Leave room around the visible area for a camera shift. */
+    .scene {
+      position: fixed; inset: -12px -28px; height: calc(100dvh + 24px); pointer-events: none; z-index: -1; overflow: hidden;
+      background: linear-gradient(light-dark(#acd0e3, #1b3760), light-dark(#ffe7bf, #637eaf) 60%, light-dark(#8eaa50, #23465a));
+    }
+    .scene canvas, .motes, .motes i { position: absolute }
+    /* Only the top painting fades. The one beneath stays opaque so the
+       background gradient never bleeds through halfway through the switch. */
+    .day, .night { position: absolute; inset: 0 }
+    .night { opacity: 0 }
+    [data-theme=dark] .night { opacity: 1 }
+    [data-theme=dark] .day { visibility: hidden }
+    .night::after {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(ellipse 53% 38% at 50% 37%, rgb(12 29 60 / .62), transparent);
+    }
+    .motes { inset: 0; overflow: hidden }
+    .motes i { width: 1em; height: 1em; border-radius: 50%; background: #fff9bd; box-shadow: 0 0 .5em .19em #ffe785cc, 0 0 1.7em .7em #fffbca99 }
+    .motes .petal { border-radius: 75% 10%; width: 2.4em; height: 1.4em; background: #ffb59f; box-shadow: inset .54em .17em #fff1d7cf }
+    .motes .firefly { background: #faffbd; box-shadow: 0 0 1em .4em #ebff74b3, 0 0 3em 1em #ecfc6a55 }
+    @media (prefers-reduced-motion: no-preference) {
+      .night { transition: opacity var(--twilight) }
+      .day { transition: visibility var(--twilight) }
+      .motes i { animation: float linear infinite }
+      .motes .firefly { animation-name: flicker; animation-timing-function: ease-in-out }
+      .motes .petal { animation-name: tumble }
+      @keyframes float {
+        0% { opacity: 0; transform: translate(-3vw, 3vh) }
+        24%, 70% { opacity: .85 }
+        46% { transform: translate(3vw, -5vh); opacity: .35 }
+        100% { opacity: 0; transform: translate(11vw, -8vh) }
+      }
+      @keyframes tumble {
+        0% { opacity: 0; transform: translate(-5vw, -6vh) rotate(0) }
+        25% { opacity: .85; transform: translate(3vw, -1vh) rotate(140deg) scaleY(.56) }
+        55% { transform: translate(8vw, 1vh) rotate(240deg) scaleY(.96) }
+        70% { opacity: .7 }
+        100% { opacity: 0; transform: translate(11vw, 14vh) rotate(440deg) scaleY(.3) }
+      }
+      @keyframes flicker {
+        0%, 40%, 75%, 100% { opacity: 0 }
+        25% { opacity: .85; transform: translate(16px, -30px) }
+        60% { opacity: 1; transform: translate(44px, -14px) }
+        85% { opacity: .68; transform: translate(53px, -40px) }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) { .motes { display: none } }
+    @media (max-height: 700px) and (min-width: 641px) {
+      header { min-height: 66px }
+      main { padding-top: 6svh }
+      .intro { margin: 4px 0 18px }
+    }
     @media (max-width: 640px) {
-      header, footer { padding: 18px 0 }
-      .brand { font-size: 21px; gap: 6px }
-      .mark { width: 32px; height: 32px }
+      header { width: 90%; min-height: 72px }
+      .brand { font-size: 26px; gap: 6px }
       header .row { gap: 4px }
-      .art { width: 188px; margin-bottom: 22px }
-      .intro { margin: 14px auto 24px }
-      form.row { display: grid; gap: 8px; grid-template-columns: 100% }
-      .field { padding: 0 4px; gap: 8px }
-      .field .icon { width: 17px }
-      .soft { padding: 0 9px }
+      #help { padding: 0 8px; font-size: 14px }
+      main { padding: 8svh 0 32px }
+      h1 { font-size: clamp(38px, min(13.5vw, 9svh), 78px); line-height: .96 }
+      h1 span { display: block }
+      .intro { max-width: 340px; font-size: 17px; margin: 14px auto 24px }
+      form.row { display: grid; gap: 6px; grid-template-columns: 100%; border-radius: 30px }
+      .field { padding: 0 5px 0 10px; gap: 9px }
+      .field .icon { width: 18px }
+      input { font-size: 16px }
+      .soft { padding: 0 8px }
       #result { grid-template-columns: 100%; gap: 16px; padding: 12px }
+      #recent { padding: 10px }
       main:has(#result:not([hidden])) { padding-top: 4px }
       main:has(#result:not([hidden])) :is(h1, .intro) { display: none }
       video { height: auto; max-height: 34svh; min-height: 160px }
       .actions { padding: 0 4px 4px; gap: 12px }
-      footer { flex-direction: column; text-align: center; gap: 6px }
+      .note { margin-top: 10px; font-size: 12px }
+      footer { font-size: 12px; padding-right: max(16px, env(safe-area-inset-right)) }
+    }
+    @media (max-height: 730px) and (max-width: 640px) {
+      main { padding-top: 3svh }
+      .intro { margin: 8px auto 14px; font-size: 16px }
+    }
+    @media (max-height: 580px) {
+      main { padding-top: 8px }
+      h1 { font-size: clamp(38px, 8vw, 50px) }
+      .intro, .note { text-shadow: 0 0 4px var(--paper), 0 0 9px var(--paper) }
+      .note { color: var(--ink) }
     }
   </style>
 </head>
@@ -124,12 +262,11 @@
     <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
     <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
   </svg>
+  <div class="scene" aria-hidden="true"></div>
   <header>
     <div class="row brand">
-      <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
-        <rect width="36" height="36" rx="11" fill="currentColor"/>
-        <path fill="var(--paper)" d="M6 10c5 0 9 2 12 6 3-4 7-6 12-6-1 6-5 10-12 14C11 20 7 16 6 10Z"/>
-        <path d="M10 22q8 10 16 0" fill="none" stroke="var(--paper)" stroke-width="2.3" stroke-linecap="round"/>
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M20 3C13 10 13 17 20 24C27 17 27 10 20 3ZM2 16C2 27 9 34 19 35C18 25 12 18 2 16ZM38 16C28 18 22 25 21 35C31 34 38 27 38 16Z"/>
       </svg>Clipnest
     </div>
     <div class="row">
@@ -143,43 +280,7 @@
     </div>
   </header>
   <main>
-    <svg class="art" viewBox="0 0 240 154" aria-hidden="true">
-      <defs>
-        <clipPath id="frame"><rect x="43" y="26" width="145" height="96" rx="10"/></clipPath>
-        <path id="tree" d="M0 0-6 13h3l-6 11h5l-8 13H12L4 24h5L3 13h3Z"/>
-      </defs>
-      <ellipse cx="124" cy="143" rx="83" ry="5" fill="#17675b" opacity=".12"/>
-      <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-width="2.7">
-        <path d="m15 61 10 2M20 43l8 6M34 32l4 8m166 37 10-5m-8 15h15"/>
-        <path d="M206 15q0 10 9 10-9 0-9 10 0-10-9-10 9 0 9-10Z"/>
-      </g>
-      <g transform="rotate(8 119 77)">
-        <rect x="47" y="26" width="148" height="103" rx="15" fill="#92d3bc" stroke="#113f39" stroke-width="3"/>
-      </g>
-      <g transform="rotate(-7 116 75)">
-        <rect x="36" y="19" width="159" height="110" rx="16" fill="#fffdf3" stroke="#103f39" stroke-width="3.5"/>
-        <g clip-path="url(#frame)">
-          <path fill="#9de3d4" d="M43 26h145v96H43z"/>
-          <circle cx="146" cy="55" r="18" fill="#ffda74"/>
-          <path fill="#fff9df" d="M48 58q0-7 10-7 7-18 21-4 11-3 14 11Zm107-15q1-5 7-5 5-10 14-3 8 0 9 8Z"/>
-          <path fill="#50b8a0" d="m42 78 38-32 38 33 19-9 19 6 33-21v68H42Z"/>
-          <path fill="#e8fff3" d="M65 59 80 46l17 15-11-4-6 4-6-6Z"/>
-          <path fill="#168778" d="M43 90 70 69l58 20 45-24 16 13v45H43Z"/>
-          <path fill="#b3eaca" d="M43 92h146v30H43Z"/>
-          <path stroke="#4bb7a3" stroke-width="3" stroke-linecap="round" d="M74 99h26m15 6h28m-53 8h27"/>
-          <g fill="#104d43">
-            <use href="#tree" transform="translate(52 60) scale(1.4)"/><use href="#tree" x="67" y="76"/>
-            <use href="#tree" x="165" y="73"/><use href="#tree" transform="translate(183 54) scale(1.5)"/>
-            <path d="M43 98q38 7 57 26H43Zm146-6q-37 9-61 32h61Z"/>
-          </g>
-          <circle cx="115" cy="74" r="24" fill="#103f39" opacity=".94"/>
-          <path fill="#fffdf5" d="M109 63q0-2 2-1l17 10.5q2 1.5 0 3L111 86q-2 1-2-1Z"/>
-        </g>
-      </g>
-      <circle cx="185" cy="114" r="28" fill="#ffda74" stroke="#103f39" stroke-width="3.5"/>
-      <path d="M185 100v20m-9-8 9 9 9-9m-19 15h20" stroke="#103f39" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-    </svg>
-    <h1>Download X videos<span>.</span></h1>
+    <h1>Download <span>Twitter videos.</span></h1>
     <p class="intro">Paste a public X or Twitter link to save a video as an MP4.</p>
     <form class="row" novalidate>
       <div class="field row">
@@ -192,6 +293,7 @@
       </div>
       <button class="primary" id="lookup" disabled>Get video<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
     </form>
+    <p class="note">Only download videos you have permission to save.</p>
     <p role="status" id="notice"></p>
     <section id="result" aria-label="Video details" hidden>
       <video id="preview" controls playsinline preload="metadata" aria-label="Video preview"></video>
@@ -218,7 +320,6 @@
     <noscript>Enable JavaScript to look up a video.</noscript>
   </main>
   <footer>
-    <span>Only download videos you have permission to save.</span>
     <a href="https://docs.fxembed.com/api/introduction/" target="_blank" rel="noopener noreferrer">Powered by FxTwitter<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
   </footer>
   <dialog aria-labelledby="about">
@@ -230,18 +331,20 @@
     </ol>
     <p>Clipnest sends the post ID to FxTwitter and loads media from X. This browser remembers your last 12 downloads as links, not files. Clear history removes those links, not your saved videos.</p>
   </dialog>
+  <script src="landscape.js"></script>
   <script>
     const $ = id => document.getElementById(id);
-    const scheme = matchMedia('(prefers-color-scheme: dark)');
-    function setTheme(dark) {
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+    $('theme').onclick = () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      drawLandscape?.(dark);
+      applyTheme(dark);
       $('theme').setAttribute('aria-pressed', String(dark));
-      $('moon').style.display = dark ? 'none' : '';
-      $('sun').style.display = dark ? '' : 'none';
-    }
-    setTheme(scheme.matches);
-    scheme.onchange = () => setTheme(scheme.matches);
-    $('theme').onclick = () => setTheme(document.documentElement.style.colorScheme !== 'dark');
+      try {
+        localStorage.setItem(themeKey, document.documentElement.dataset.theme);
+      } catch {
+        // The switch still works for this page when storage is unavailable.
+      }
+    };
     $('help').onclick = () => document.querySelector('dialog').showModal();
     $('close').onclick = () => document.querySelector('dialog').close();
 
@@ -420,6 +523,9 @@
       }
     }
 
+    input.form.onclick = event => {
+      if (!event.target.closest('button, input')) input.focus();
+    };
     input.form.onsubmit = event => { event.preventDefault(); getVideo() };
     input.oninput = event => {
       if (event.inputType === 'insertFromPaste' || (event.data?.length > 1 && parsePost(input.value))) getVideo();
@@ -478,6 +584,10 @@
         updateDownload();
       }
     };
+
+    const drawLandscape = window.createLandscape?.(document.querySelector('.scene'));
+    $('theme').setAttribute('aria-pressed', String(initialDark));
+    drawLandscape?.(initialDark);
   </script>
 </body>
 </html>
