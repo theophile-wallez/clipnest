@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Preview videos from public X and Twitter posts, pick a quality and save an MP4 in your browser.">
+  <title>Clipnest — X video downloader</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23007866'/%3E%3Cpath d='M6 10l10 6 10-6-10 13z' fill='%23fff'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: light-dark(#f7f9f6, #111917);
+      --panel: light-dark(#fff, #1c2825);
+      --ink: light-dark(#112e2a, #f0f6f3);
+      --muted: light-dark(#556863, #acc0b9);
+      --line: light-dark(#dce4df, #344741);
+      --accent: light-dark(#007564, #70e1c1);
+      --soft: light-dark(#edf3ef, #2c3e38);
+      --danger: light-dark(#a03724, #ffa393);
+      --shadow: 0 12px 32px -12px #092f2924, 0 2px 5px #092f2908;
+      font: 16px/1.5 'ALT Mistral', -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+      background: var(--paper); color: var(--ink);
+    }
+    * { box-sizing: border-box }
+    [hidden] { display: none !important }
+    body { min-height: 100vh; min-height: 100svh; margin: auto; width: min(1120px, 90%); display: flex; flex-direction: column }
+    header, footer, .row { display: flex; align-items: center; gap: 12px }
+    header, footer { justify-content: space-between; padding: 26px 0 }
+    .brand { gap: 9px; font-size: 23px; font-weight: 750; letter-spacing: -.025em }
+    .mark { width: 36px; height: 36px; color: var(--accent) }
+    .icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+    button, input, select { font: inherit; border: none; color: inherit; background: transparent; min-width: 0 }
+    button, a { -webkit-tap-highlight-color: transparent }
+    button, select { cursor: pointer }
+    button, a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600 }
+    button { padding: 0 12px; min-height: 42px; border-radius: 12px; font-size: 14px; transition: background-color .15s ease }
+    button:disabled { cursor: wait; opacity: .72 }
+    a { color: var(--accent); text-underline-offset: 4px; text-decoration: none }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+    .square { padding: 0; width: 42px; border: 1px solid var(--line); border-radius: 50%; flex: none }
+    .primary { background: #007564; color: white; font-size: 16px; min-height: 52px; padding: 0 22px; gap: 12px; border-radius: 13px }
+    .soft { background: var(--soft); min-height: 38px; border-radius: 10px; font-size: 14px }
+    .soft .icon, footer .icon, #example .icon { width: 16px; height: 16px }
+    @media (hover: hover) and (pointer: fine) {
+      button:enabled:hover { background-color: var(--soft) }
+      .soft:enabled:hover { background-color: var(--line) }
+      .primary:enabled:hover { background-color: #005d50 }
+      a:hover { text-decoration: underline }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      button { transition: transform .14s cubic-bezier(.23,1,.32,1), background-color .15s ease }
+      button:enabled:active:not(:focus-visible) { transform: scale(.97) }
+    }
+    main { width: min(100%, 704px); margin: auto; padding: 44px 0 clamp(56px, 11vh, 140px); text-align: center }
+    .art { width: 232px; display: block; margin: 0 auto 26px }
+    h1 { font-size: clamp(34px, 6.6vw, 60px); letter-spacing: -.025em; line-height: 1.1; margin: 0; font-weight: 750; text-wrap: balance }
+    h1 span { color: var(--accent) }
+    p { margin: 0; color: var(--muted) }
+    .intro { font-size: clamp(16px, 2vw, 18px); margin: 16px auto 32px; text-wrap: balance }
+    form, #result, dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; box-shadow: var(--shadow) }
+    form.row { padding: 9px; gap: 16px }
+    .field { flex: 1; min-width: 0; padding-left: 12px; color: var(--muted); gap: 10px }
+    input { flex: 1; color: var(--ink); padding: 0; height: 48px; font-size: 16px }
+    input::placeholder { color: var(--muted); opacity: .88 }
+    input:focus-visible { outline: none }
+    form:has(input:focus) { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow) }
+    #example { margin-top: 14px; color: var(--accent) }
+    #notice:not(:empty) { margin-top: 20px; font-size: 15px }
+    .error { color: var(--danger) }
+    #result { display: grid; grid-template-columns: 1.2fr 1fr; text-align: left; gap: 24px; padding: 16px; margin-top: 24px }
+    main:has(#result:not([hidden])) { padding: 24px 0 44px }
+    main:has(#result:not([hidden])) .art { display: none }
+    main:has(#result:not([hidden])) h1 { font-size: 36px }
+    video { background: #091311; width: 100%; height: 100%; min-height: 230px; max-height: 360px; border-radius: 13px; align-self: center }
+    .actions { padding: 8px 8px 8px 0; min-width: 0; display: grid; gap: 16px; align-content: center }
+    .actions a { font-size: 14px }
+    #source { justify-self: start; max-width: 100%; overflow-wrap: anywhere; font-size: 16px; color: var(--ink) }
+    label { font-size: 14px; font-weight: 600 }
+    select { display: block; margin-top: 5px; width: 100%; height: 44px; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; font-size: 16px; font-weight: 400; padding: 0 10px }
+    #saveStatus { font-size: 14px }
+    footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 13px }
+    footer a { color: inherit; gap: 4px }
+    dialog { color: var(--ink); padding: 24px; width: min(440px, 92%) }
+    dialog::backdrop { background: #071f1c66 }
+    h2 { font-size: 22px; letter-spacing: -.035em; margin: 0 auto 0 0 }
+    ol { padding-left: 22px; margin: 22px 0 }
+    li { margin: 10px 0; padding-left: 4px }
+    li::marker { color: var(--accent); font-weight: bold }
+    dialog p { font-size: 14px }
+    @media (max-width: 640px) {
+      header, footer { padding: 18px 0 }
+      .brand { font-size: 21px; gap: 6px }
+      .mark { width: 32px; height: 32px }
+      header .row { gap: 4px }
+      .art { width: 188px; margin-bottom: 22px }
+      .intro { margin: 14px auto 24px }
+      form.row { display: grid; gap: 8px; grid-template-columns: 100% }
+      .field { padding: 0 4px; gap: 8px }
+      .field .icon { width: 17px }
+      .soft { padding: 0 9px }
+      #result { grid-template-columns: 100%; gap: 16px; padding: 12px }
+      main:has(#result:not([hidden])) { padding-top: 4px }
+      main:has(#result:not([hidden])) :is(h1, .intro) { display: none }
+      video { height: auto; max-height: 34svh; min-height: 160px }
+      .actions { padding: 0 4px 4px; gap: 12px }
+      footer { flex-direction: column; text-align: center; gap: 6px }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <div class="row brand">
+      <svg class="mark" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="11" fill="currentColor"/>
+        <path fill="var(--paper)" d="M6 10c5 0 9 2 12 6 3-4 7-6 12-6-1 6-5 10-12 14C11 20 7 16 6 10Z"/>
+        <path d="M10 22q8 10 16 0" fill="none" stroke="var(--paper)" stroke-width="2.3" stroke-linecap="round"/>
+      </svg>Clipnest
+    </div>
+    <div class="row">
+      <button id="help">How it works</button>
+      <button id="theme" class="square" aria-label="Toggle dark mode">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path id="moon" d="M21 13a9 9 0 1 1-10-10 7 7 0 0 0 10 10Z"/>
+          <g id="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+        </svg>
+      </button>
+    </div>
+  </header>
+  <main>
+    <svg class="art" viewBox="0 0 240 154" aria-hidden="true">
+      <defs>
+        <clipPath id="frame"><rect x="43" y="26" width="145" height="96" rx="10"/></clipPath>
+        <path id="tree" d="M0 0-6 13h3l-6 11h5l-8 13H12L4 24h5L3 13h3Z"/>
+      </defs>
+      <ellipse cx="124" cy="143" rx="83" ry="5" fill="#17675b" opacity=".12"/>
+      <g fill="none" stroke="var(--accent)" stroke-linecap="round" stroke-width="2.7">
+        <path d="m15 61 10 2M20 43l8 6M34 32l4 8m166 37 10-5m-8 15h15"/>
+        <path d="M206 15q0 10 9 10-9 0-9 10 0-10-9-10 9 0 9-10Z"/>
+      </g>
+      <g transform="rotate(8 119 77)">
+        <rect x="47" y="26" width="148" height="103" rx="15" fill="#92d3bc" stroke="#113f39" stroke-width="3"/>
+      </g>
+      <g transform="rotate(-7 116 75)">
+        <rect x="36" y="19" width="159" height="110" rx="16" fill="#fffdf3" stroke="#103f39" stroke-width="3.5"/>
+        <g clip-path="url(#frame)">
+          <path fill="#9de3d4" d="M43 26h145v96H43z"/>
+          <circle cx="146" cy="55" r="18" fill="#ffda74"/>
+          <path fill="#fff9df" d="M48 58q0-7 10-7 7-18 21-4 11-3 14 11Zm107-15q1-5 7-5 5-10 14-3 8 0 9 8Z"/>
+          <path fill="#50b8a0" d="m42 78 38-32 38 33 19-9 19 6 33-21v68H42Z"/>
+          <path fill="#e8fff3" d="M65 59 80 46l17 15-11-4-6 4-6-6Z"/>
+          <path fill="#168778" d="M43 90 70 69l58 20 45-24 16 13v45H43Z"/>
+          <path fill="#b3eaca" d="M43 92h146v30H43Z"/>
+          <path stroke="#4bb7a3" stroke-width="3" stroke-linecap="round" d="M74 99h26m15 6h28m-53 8h27"/>
+          <g fill="#104d43">
+            <use href="#tree" transform="translate(52 60) scale(1.4)"/><use href="#tree" x="67" y="76"/>
+            <use href="#tree" x="165" y="73"/><use href="#tree" transform="translate(183 54) scale(1.5)"/>
+            <path d="M43 98q38 7 57 26H43Zm146-6q-37 9-61 32h61Z"/>
+          </g>
+          <circle cx="115" cy="74" r="24" fill="#103f39" opacity=".94"/>
+          <path fill="#fffdf5" d="M109 63q0-2 2-1l17 10.5q2 1.5 0 3L111 86q-2 1-2-1Z"/>
+        </g>
+      </g>
+      <circle cx="185" cy="114" r="28" fill="#ffda74" stroke="#103f39" stroke-width="3.5"/>
+      <path d="M185 100v20m-9-8 9 9 9-9m-19 15h20" stroke="#103f39" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </svg>
+    <h1>Download X videos<span>.</span></h1>
+    <p class="intro">Paste a public X or Twitter link to save a video as an MP4.</p>
+    <form class="row" novalidate>
+      <div class="field row">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg>
+        <input id="link" type="url" aria-label="X or Twitter post link" aria-describedby="notice" placeholder="Paste post link here" autocomplete="off" spellcheck="false" enterkeyhint="go">
+        <button class="soft" id="paste" type="button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="8" height="5" rx="1.5"/><path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>Paste
+        </button>
+        <button class="square" id="clear" type="button" aria-label="Clear link" hidden><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button>
+      </div>
+      <button class="primary" id="lookup">Get video<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </form>
+    <p role="status" id="notice"></p>
+    <button id="example"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m10 8 6 4-6 4Z" fill="currentColor"/></svg>Try an example</button>
+    <section id="result" aria-label="Video details" hidden>
+      <video id="preview" controls playsinline preload="metadata" aria-label="Video preview"></video>
+      <div class="actions">
+        <a id="source" target="_blank" rel="noopener noreferrer"><span></span><svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+        <label hidden>Video<select id="clip"></select></label>
+        <label>Quality<select id="quality"></select></label>
+        <button id="download" class="primary"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg><span>Download MP4</span></button>
+        <p id="saveStatus" role="status" hidden></p>
+        <a id="direct" target="_blank" rel="noopener noreferrer">Open MP4<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to look up a video.</noscript>
+  </main>
+  <footer>
+    <span>Only download videos you have permission to save.</span>
+    <a href="https://docs.fxembed.com/api/introduction/" target="_blank" rel="noopener noreferrer">Powered by FxTwitter<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+  </footer>
+  <dialog aria-labelledby="about">
+    <div class="row"><h2 id="about">How it works</h2><button class="square" id="close" aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#cross"/></svg></button></div>
+    <ol>
+      <li>Copy a public post link from X and paste it here. Private posts and external players aren’t supported.</li>
+      <li>Preview the clip and choose a quality. The highest available MP4 is selected first.</li>
+      <li>Choose Download MP4. If your browser opens the video instead, use its Save or Share menu.</li>
+    </ol>
+    <p>Clipnest sends the post ID to FxTwitter and loads media directly from X. No sign-in, analytics or download history.</p>
+  </dialog>
+  <script>
+    const $ = id => document.getElementById(id);
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    function setTheme(dark) {
+      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+      $('theme').setAttribute('aria-pressed', String(dark));
+      $('moon').style.display = dark ? 'none' : '';
+      $('sun').style.display = dark ? '' : 'none';
+    }
+    setTheme(scheme.matches);
+    scheme.onchange = () => setTheme(scheme.matches);
+    $('theme').onclick = () => setTheme(document.documentElement.style.colorScheme !== 'dark');
+    $('help').onclick = () => document.querySelector('dialog').showModal();
+    $('close').onclick = () => document.querySelector('dialog').close();
+
+    const input = $('link'), preview = $('preview'), clip = $('clip'), quality = $('quality');
+    let lookup, transfer, postId, videos = [];
+
+    function parsePost(value) {
+      const link = value.trim().match(/^(?:https?:\/\/)?(?:(?:mobile|www|m)\.)?(?:x|twitter)\.com\/(?:i\/web|\w{1,15})\/status(?:es)?\/(\d{1,20})(?:\/(?:video|photo)\/([1-4]))?\/?(?:[?#].*)?$/i);
+      return link && { id: link[1], position: Number(link[2] || 1) };
+    }
+
+    function mp4s(video) {
+      const formats = new Map();
+      for (const item of [...(video.formats || []), video]) {
+        if (!/^https:\/\/video\.twimg\.com\/[^?#]+\.mp4(?:\?|$)/i.test(item.url) || formats.has(item.url)) continue;
+        // Some formats expose their dimensions only in the CDN path.
+        const size = item.url.match(/\/(\d+)x(\d+)\//);
+        const width = Number(item.width || size?.[1] || (item.url === video.url && video.width));
+        const height = Number(item.height || size?.[2] || (item.url === video.url && video.height));
+        const bitrate = item.bitrate || 0;
+        const label = width && height ? `${width} × ${height}` : bitrate ? `${Math.round(bitrate / 1000)} kbps` : 'Original';
+        formats.set(item.url, { url: item.url, label, pixels: width * height || 0, bitrate });
+      }
+      return [...formats.values()].sort((a, b) => b.pixels - a.pixels || b.bitrate - a.bitrate);
+    }
+
+    function message(text, error = false) {
+      $('notice').textContent = text;
+      $('notice').classList.toggle('error', error);
+    }
+
+    function reset() {
+      lookup?.abort();
+      transfer?.abort();
+      $('lookup').disabled = false;
+      $('paste').hidden = !!input.value;
+      $('clear').hidden = !input.value;
+      $('result').hidden = true;
+      $('example').hidden = false;
+      if (preview.hasAttribute('src')) {
+        preview.removeAttribute('src');
+        preview.removeAttribute('poster');
+        preview.load();
+      }
+      message('');
+    }
+
+    function selectQuality() {
+      $('saveStatus').hidden = true;
+      $('direct').href = preview.src = quality.value;
+    }
+    function selectClip() {
+      const { video, formats } = videos[clip.selectedIndex];
+      quality.replaceChildren(...formats.map(({ url, label }, i) => new Option(label + (i ? '' : ' · Best'), url)));
+      if (/^https:\/\/pbs\.twimg\.com\//.test(video.thumbnail_url)) preview.poster = video.thumbnail_url;
+      else preview.removeAttribute('poster');
+      selectQuality();
+    }
+    clip.onchange = selectClip;
+    quality.onchange = selectQuality;
+
+    async function getVideo() {
+      reset();
+      const post = parsePost(input.value);
+      if (!post) {
+        message('Paste a post link like https://x.com/name/status/123456789.', true);
+        input.focus();
+        return;
+      }
+      const controller = lookup = new AbortController();
+      const timeout = setTimeout(() => controller.abort('timeout'), 18000);
+      $('example').hidden = true;
+      $('lookup').disabled = true;
+      message('Looking up the post…');
+      try {
+        const response = await fetch(`https://api.fxtwitter.com/2/status/${post.id}`, { signal: controller.signal, credentials: 'omit' });
+        const data = response.ok ? await response.json() : null;
+        if (controller.signal.aborted) return;
+        const code = data?.code ?? response.status;
+        if ([401, 403, 404].includes(code)) return message('Post unavailable. Check the link and make sure the post is public.', true);
+        if (code === 429) return message('Too many requests. Try again in a minute.', true);
+        if (code !== 200 || !data?.status) throw new Error('Lookup unavailable');
+        const { media, author } = data.status;
+        videos = (media?.videos || []).map((video, i) => {
+          const index = media.all?.findIndex(item => item.url === video.url);
+          return { video, position: index >= 0 ? index + 1 : i + 1, formats: mp4s(video) };
+        }).filter(item => item.formats.length);
+        if (!videos.length) return message('No downloadable MP4 found. Try a public post with a video uploaded directly to X.', true);
+        postId = post.id;
+        $('source').href = `https://x.com/i/status/${post.id}`;
+        $('source').querySelector('span').textContent = author?.screen_name ? `@${author.screen_name}` : 'View post';
+        clip.replaceChildren(...videos.map((item, i) => new Option(`Video ${i + 1} of ${videos.length}`, item.position)));
+        clip.selectedIndex = Math.max(0, videos.findIndex(item => item.position === post.position));
+        clip.parentElement.hidden = videos.length === 1;
+        selectClip();
+        $('result').hidden = false;
+        if (matchMedia('(pointer: coarse)').matches) input.blur();
+        message('');
+      } catch {
+        if (controller.signal.reason === 'timeout') message('Lookup timed out. Try again.', true);
+        else if (!controller.signal.aborted) message('Couldn’t reach FxTwitter. Check your connection and try again.', true);
+      } finally {
+        clearTimeout(timeout);
+        if (lookup === controller) $('lookup').disabled = false;
+      }
+    }
+
+    input.form.onsubmit = event => { event.preventDefault(); getVideo() };
+    input.oninput = event => {
+      if (event.inputType === 'insertFromPaste' || (event.data?.length > 1 && parsePost(input.value))) getVideo();
+      else reset();
+    };
+    $('clear').onclick = () => { input.value = ''; reset(); input.focus() };
+    $('example').onclick = () => { input.value = 'https://x.com/NASAEarth/status/2132937131131847072'; getVideo() };
+    $('paste').onclick = async () => {
+      try {
+        const value = await navigator.clipboard.readText();
+        if (input.value) return;
+        input.value = value.trim();
+        getVideo();
+      } catch {
+        input.focus();
+        message('Clipboard unavailable. Paste the link directly into the field.');
+      }
+    };
+
+    $('download').onclick = async () => {
+      const controller = transfer = new AbortController();
+      const button = $('download').querySelector('span');
+      const status = $('saveStatus');
+      status.hidden = true;
+      button.textContent = 'Downloading…';
+      $('download').disabled = clip.disabled = quality.disabled = true;
+      try {
+        const response = await fetch(quality.value, { signal: controller.signal, credentials: 'omit' });
+        if (!response.ok || !response.headers.get('content-type')?.startsWith('video/mp4')) throw new Error('MP4 unavailable');
+        const file = await response.blob();
+        if (controller.signal.aborted) return;
+        if (!file.size) throw new Error('Empty MP4');
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = `x-${postId}-${clip.value}.mp4`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+        status.textContent = 'MP4 ready. Check your browser’s downloads.';
+        status.hidden = false;
+      } catch {
+        if (controller.signal.aborted) return;
+        status.textContent = 'Download failed. Choose Open MP4, then use your browser’s Save or Share menu.';
+        status.hidden = false;
+      } finally {
+        if (transfer === controller) {
+          button.textContent = 'Download MP4';
+          $('download').disabled = clip.disabled = quality.disabled = false;
+        }
+      }
+    };
+  </script>
+</body>
+</html>
