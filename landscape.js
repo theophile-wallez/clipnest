@@ -1,6 +1,6 @@
 // The mill at the end of the lake. All the marks, including the paper grain, are
 // drawn here. The seed keeps the same trees and flowers when the light changes.
-function createLandscape(stage) {
+function createLandscape(stage, initialDark, applyTheme) {
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   const coarse = matchMedia('(pointer: coarse)');
   const tau = Math.PI * 2;
@@ -878,33 +878,45 @@ function createLandscape(stage) {
     painting.replaceChildren(...layers.slice(start).map((l) => l.canvas));
   }
 
-  // There is only one painter. Finish the visible scene now and prepare the
-  // other in idle slices. An early toggle resumes that work instead of restarting it.
-  let activeDark, pending, idle;
-  function schedulePainting() {
-    // Without idle callbacks, yield to the browser after each strip of pixels.
-    idle = window.requestIdleCallback
-      ? requestIdleCallback((deadline) => advancePainting(() => deadline.timeRemaining() < 5))
-      : setTimeout(() => advancePainting(() => true), 16);
+  // Show the current palette until the other painting is complete. An early
+  // click prioritizes that work without draining the generator on the click path.
+  let activeDark = initialDark, requestedDark = initialDark;
+  let pending, idle, timer;
+  function cancelSlice() {
+    window.cancelIdleCallback?.(idle);
+    clearTimeout(timer);
   }
-  function advancePainting(shouldYield) {
+  function scheduleSlice() {
+    if (requestedDark === activeDark && window.requestIdleCallback) {
+      idle = requestIdleCallback(paintSlice);
+    } else {
+      timer = setTimeout(paintSlice, requestedDark === activeDark ? 16 : 0);
+    }
+  }
+  function paintSlice(deadline) {
+    const end = performance.now() + 8;
     while (!pending.next().done) {
-      if (shouldYield?.()) {
-        schedulePainting();
+      if (performance.now() >= end || deadline?.timeRemaining() < 5) {
+        scheduleSlice();
         return;
       }
     }
     pending = null;
     run();
+    if (requestedDark !== activeDark) switchTheme(requestedDark);
   }
-  function draw(dark) {
-    activeDark = dark;
-    if (window.cancelIdleCallback) cancelIdleCallback(idle);
-    else clearTimeout(idle);
-    if (width === stage.clientWidth && height === stage.clientHeight) {
-      if (pending) advancePainting();
-      return;
+  function switchTheme(dark) {
+    requestedDark = dark;
+    if (pending) {
+      cancelSlice();
+      scheduleSlice();
+    } else {
+      activeDark = dark;
+      applyTheme(dark);
     }
+  }
+  function draw() {
+    cancelSlice();
     width = stage.clientWidth;
     height = stage.clientHeight;
     W = Math.max(520, Math.min(2160, Math.round((width * H) / height)));
@@ -915,12 +927,18 @@ function createLandscape(stage) {
     layers.length = 0;
     day.replaceChildren();
     dusk.replaceChildren();
-    pending = paintScene(dark);
-    advancePainting();
-    pending = paintScene(!dark);
-    // During a resize mid-fade both paintings are already visible.
-    if (dusk.getAnimations().length) advancePainting();
-    else schedulePainting();
+    // A resize during a fade needs both paintings in the same frame.
+    const fading = dusk.getAnimations().length > 0;
+    for (const dark of [activeDark, !activeDark]) {
+      pending = paintScene(dark);
+      if (dark !== activeDark && !fading) {
+        scheduleSlice();
+        break;
+      }
+      while (!pending.next().done) { /* Paint the visible layers now. */ }
+      pending = null;
+    }
+    run();
   }
   addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch' || !motion.matches) return;
@@ -943,7 +961,8 @@ function createLandscape(stage) {
   let resize;
   new ResizeObserver(() => {
     clearTimeout(resize);
-    if (stage.clientWidth !== width || stage.clientHeight !== height) resize = setTimeout(() => draw(activeDark), 150);
+    if (stage.clientWidth !== width || stage.clientHeight !== height) resize = setTimeout(draw, 150);
   }).observe(stage);
-  return draw;
+  draw();
+  return switchTheme;
 }

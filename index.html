@@ -49,7 +49,8 @@
       --ease-out: cubic-bezier(.23, 1, .32, 1);
       --twilight: .5s ease;
       --ease-in-out: cubic-bezier(.77, 0, .175, 1);
-      --theme-ink: .1s var(--ease-in-out) .09s;
+      --theme-panel: .28s var(--ease-in-out);
+      --theme-ink: .28s steps(2, jump-none);
       font: 16px/1.5 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background: var(--paper); color: var(--ink);
     }
@@ -81,8 +82,8 @@
     #help { font-size: clamp(15px, 1.1vw, 19px); font-weight: 550; border-radius: 99px }
     #theme { background: color-mix(in oklab, var(--panel-solid) 20%, transparent) }
     #theme .icon { width: 21px; height: 21px }
-    #sun, [data-theme=dark] #moon { opacity: 0 }
-    [data-theme=dark] #sun { opacity: 1 }
+    #sun, #theme[aria-pressed=true] #moon { opacity: 0 }
+    #theme[aria-pressed=true] #sun { opacity: 1 }
     .primary {
       background: var(--accent-fill); color: #fffbee; padding: 0 23px; min-height: 52px;
       font-size: 16px; gap: 12px; border-radius: 99px;
@@ -97,11 +98,11 @@
       a:hover { text-decoration: underline }
     }
     @media (prefers-reduced-motion: no-preference) {
-      /* The sky reaches half-light around 145ms. Keep ink dark or light
-         for most of the dissolve rather than fading it into the sky. */
+      /* Switch ink at the panel midpoint. Interpolating the text itself
+         would give it the same grey as the sky for several frames. */
       :root, p, a, .field, input, #entries small { transition: color var(--theme-ink), text-shadow var(--theme-ink) }
       form, #result, #recent, #notice, select {
-        transition: color var(--theme-ink), background-color .28s var(--ease-in-out), border-color .28s var(--ease-in-out);
+        transition: color var(--theme-ink), background-color var(--theme-panel), border-color var(--theme-panel);
       }
       #moon, #sun { transition: opacity .2s ease }
       button { transition: transform .14s var(--ease-out), background-color .15s ease, border-color .15s ease, color var(--theme-ink) }
@@ -178,12 +179,17 @@
     .scene canvas, .motes, .motes i { position: absolute }
     /* Only the top painting fades. The one beneath stays opaque so the
        background gradient never bleeds through halfway through the switch. */
-    .day, .night { position: absolute; inset: 0 }
-    .night { opacity: 0 }
-    [data-theme=dark] .night { opacity: 1 }
+    .day, .night { position: absolute; inset: 0; isolation: isolate }
+    .day::after, .night::after { content: ''; position: absolute; inset: 0 }
+    /* The sunset sits under the night painting. As both fade in, its visible
+       strength is t × (1 − t), so it peaks at twilight in either direction. */
+    .day::after {
+      background: linear-gradient(#63528f, #f78a88 38%, #ffb451 61%, transparent 91%);
+    }
+    .day::after, .night { opacity: 0 }
+    [data-theme=dark] .day::after, [data-theme=dark] .night { opacity: 1 }
     [data-theme=dark] .day { visibility: hidden }
     .night::after {
-      content: ''; position: absolute; inset: 0;
       background: radial-gradient(ellipse 53% 38% at 50% 37%, rgb(12 29 60 / .62), transparent);
     }
     .motes { inset: 0; overflow: hidden }
@@ -191,7 +197,7 @@
     .motes .petal { border-radius: 75% 10%; width: 2.4em; height: 1.4em; background: #ffb59f; box-shadow: inset .54em .17em #fff1d7cf }
     .motes .firefly { background: #faffbd; box-shadow: 0 0 1em .4em #ebff74b3, 0 0 3em 1em #ecfc6a55 }
     @media (prefers-reduced-motion: no-preference) {
-      .night { transition: opacity var(--twilight) }
+      .day::after, .night { transition: opacity var(--twilight) }
       .day { transition: visibility var(--twilight) }
       .motes i { animation: float linear infinite }
       .motes .firefly { animation-name: flicker; animation-timing-function: ease-in-out }
@@ -334,17 +340,6 @@
   <script src="landscape.js"></script>
   <script>
     const $ = id => document.getElementById(id);
-    $('theme').onclick = () => {
-      const dark = document.documentElement.dataset.theme !== 'dark';
-      drawLandscape?.(dark);
-      applyTheme(dark);
-      $('theme').setAttribute('aria-pressed', String(dark));
-      try {
-        localStorage.setItem(themeKey, document.documentElement.dataset.theme);
-      } catch {
-        // The switch still works for this page when storage is unavailable.
-      }
-    };
     $('help').onclick = () => document.querySelector('dialog').showModal();
     $('close').onclick = () => document.querySelector('dialog').close();
 
@@ -585,9 +580,20 @@
       }
     };
 
-    const drawLandscape = window.createLandscape?.(document.querySelector('.scene'));
-    $('theme').setAttribute('aria-pressed', String(initialDark));
-    drawLandscape?.(initialDark);
+    const theme = $('theme');
+    theme.setAttribute('aria-pressed', String(initialDark));
+    const switchTheme = window.createLandscape?.(document.querySelector('.scene'), initialDark, applyTheme) ?? applyTheme;
+    theme.onclick = () => {
+      // Respond immediately, even if the other canvas is still being prepared.
+      const dark = theme.getAttribute('aria-pressed') !== 'true';
+      theme.setAttribute('aria-pressed', String(dark));
+      switchTheme(dark);
+      try {
+        localStorage.setItem(themeKey, dark ? 'dark' : 'light');
+      } catch {
+        // The switch still works for this page when storage is unavailable.
+      }
+    };
   </script>
 </body>
 </html>
